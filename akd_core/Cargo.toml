@@ -45,11 +45,14 @@ default = ["vrf", "experimental"]
 ## Required dependencies ##
 async-trait = "0.1"
 curve25519-dalek = { version = "4" }
-ed25519-dalek = { version = "2", features = [
+ed25519-dalek = { version = "2", default-features = false, features = [
+    "alloc",
     "digest",
+    "fast",
     "legacy_compatibility",
+    "zeroize",
 ] }
-hex = "0.4"
+hex = { version = "0.4", default-features = false, features = ["alloc"] }
 zeroize = "1"
 
 ## Optional dependencies ##
