@@ -115,6 +115,14 @@ impl TryFrom<&str> for AuditBlobName {
     }
 }
 
+impl std::str::FromStr for AuditBlobName {
+    type Err = LocalAuditorError;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::try_from(name)
+    }
+}
+
 /// The constructed blobs with naming encoding the
 /// blob name = "EPOCH/PREVIOUS_ROOT_HASH/CURRENT_ROOT_HASH"
 #[derive(Clone)]
@@ -225,6 +233,7 @@ mod tests {
         let blob_name_ref: &str = name.as_ref();
         let decomposed: AuditBlobName = blob_name_ref.try_into()?;
         assert_eq!(blob_name, decomposed);
+        assert_eq!(blob_name, name.parse()?);
         Ok(())
     }
 }

@@ -10,7 +10,6 @@
 use super::EpochSummary;
 
 use anyhow::{anyhow, bail, Result};
-use std::convert::TryFrom;
 use xml::reader::XmlEvent;
 use xml::EventReader;
 
@@ -154,7 +153,7 @@ async fn get_xml(url: &str, params: &[(String, String)]) -> Result<(Vec<EpochSum
             }
             Ok(XmlEvent::Characters(text)) => {
                 if should_push {
-                    results.push(EpochSummary::try_from(text.as_str())?);
+                    results.push(text.parse()?);
                     should_push = false;
                 } else if should_check_truncated {
                     is_truncated = text == TRUE_STR;

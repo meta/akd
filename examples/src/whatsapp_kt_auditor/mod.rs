@@ -15,7 +15,7 @@ use clap::{Parser, Subcommand};
 use dialoguer::theme::ColorfulTheme;
 use dialoguer::{Input, Select};
 use indicatif::{ProgressBar, ProgressStyle};
-use std::convert::TryFrom;
+use std::str::FromStr;
 use std::time::Duration;
 
 // Default domain for WhatsApp's key transparency audit proofs
@@ -51,11 +51,11 @@ pub struct EpochSummary {
     pub key: String,
 }
 
-impl TryFrom<&str> for EpochSummary {
-    type Error = anyhow::Error;
+impl FromStr for EpochSummary {
+    type Err = anyhow::Error;
 
-    fn try_from(potential_key: &str) -> Result<Self, Self::Error> {
-        let name = AuditBlobName::try_from(potential_key).map_err(|err| anyhow!("{:?}", err))?;
+    fn from_str(potential_key: &str) -> Result<Self, Self::Err> {
+        let name = AuditBlobName::from_str(potential_key).map_err(|err| anyhow!("{:?}", err))?;
 
         Ok(Self {
             name,
