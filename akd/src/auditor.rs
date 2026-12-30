@@ -18,6 +18,9 @@ use crate::{
 
 /// Verifies an audit proof, given start and end hashes for a merkle patricia tree.
 ///
+/// The proof's epochs must be consecutive, and the first one must be the epoch of the first
+/// hash. Callers should check that it is the epoch they expect.
+///
 /// This works without an async runtime. It is processor-bound and never yields, so callers
 /// should offload large audits from a busy runtime, for example to a blocking thread.
 #[cfg_attr(feature = "tracing_instrument", tracing::instrument(skip_all))]
@@ -44,13 +47,22 @@ pub async fn audit_verify<TC: Configuration>(
     for i in 0..hashes.len() - 1 {
         let start_hash = hashes[i];
         let end_hash = hashes[i + 1];
-        verify_consecutive_append_only::<TC>(
-            &proof.proofs[i],
-            start_hash,
-            end_hash,
-            proof.epochs[i] + 1,
-        )
-        .await?;
+        let end_epoch = proof.epochs[i].checked_add(1).ok_or_else(|| {
+            AkdError::AuditErr(AuditorError::VerifyAuditProof(format!(
+                "Epoch {} has no next epoch",
+                proof.epochs[i]
+            )))
+        })?;
+        if let Some(&next_epoch) = proof.epochs.get(i + 1)
+            && next_epoch != end_epoch
+        {
+            return Err(AkdError::AuditErr(AuditorError::VerifyAuditProof(format!(
+                "The proof's epochs should be consecutive, but epoch {} follows epoch {}",
+                next_epoch, proof.epochs[i]
+            ))));
+        }
+        verify_consecutive_append_only::<TC>(&proof.proofs[i], start_hash, end_hash, end_epoch)
+            .await?;
     }
     Ok(())
 }

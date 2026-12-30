@@ -619,3 +619,42 @@ async fn async_poll_helper_proof<TC: Configuration, T: Database + 'static, V: VR
     )?;
     Ok(())
 }
+
+// An audit proof's epochs must be consecutive. A transition that inserts nothing passes for any
+// epoch, so only the epochs themselves can be wrong here.
+test_config!(test_audit_proof_epochs_must_be_consecutive);
+async fn test_audit_proof_epochs_must_be_consecutive<TC: Configuration>() -> Result<(), AkdError> {
+    let db = AsyncInMemoryDatabase::new();
+    let storage = StorageManager::new_no_cache(db);
+    let vrf = HardCodedAkdVRF {};
+    let akd = Directory::<TC, _, _>::new(storage, vrf, AzksParallelismConfig::default()).await?;
+    akd.publish(vec![(AkdLabel::from("hello"), AkdValue::from("world"))])
+        .await?;
+    let root_hash_1 = akd.get_epoch_hash().await?.1;
+    akd.publish(vec![(AkdLabel::from("hello2"), AkdValue::from("world2"))])
+        .await?;
+
+    let audit_proof = akd.audit(1, 2).await?;
+    let unchanged = crate::SingleAppendOnlyProof {
+        inserted: vec![],
+        unchanged_nodes: audit_proof.proofs[0].unchanged_nodes.clone(),
+    };
+    let audit = |epochs: Vec<u64>| {
+        let hashes = vec![root_hash_1; epochs.len() + 1];
+        let proof = crate::AppendOnlyProof {
+            proofs: vec![unchanged.clone(); epochs.len()],
+            epochs,
+        };
+        audit_verify::<TC>(hashes, proof)
+    };
+
+    audit(vec![1, 2]).await?;
+    assert!(audit(vec![1, 1]).await.is_err(), "repeated epoch");
+    assert!(audit(vec![1, 7]).await.is_err(), "skipped epochs");
+    assert!(audit(vec![2, 1]).await.is_err(), "decreasing epochs");
+    assert!(
+        audit(vec![u64::MAX]).await.is_err(),
+        "no epoch after u64::MAX"
+    );
+    Ok(())
+}
