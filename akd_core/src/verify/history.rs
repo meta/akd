@@ -85,7 +85,7 @@ fn verify_with_history_params(
         // Make sure this proof is for a version 1 more than the previous one.
         let prev_version = proof.update_proofs[count - 1].version;
         let curr_version = proof.update_proofs[count].version;
-        if curr_version + 1 != prev_version {
+        if curr_version.checked_add(1) != Some(prev_version) {
             return Err(VerificationError::HistoryProof(format!(
                 "Update proofs should be ordered consecutively and in decreasing order.
                 Error detected with version {} at index {}, followed by version {} at index {}",
@@ -207,6 +207,19 @@ pub fn key_history_verify<TC: Configuration>(
     };
     let (past_marker_versions, future_marker_versions) =
         verify_with_history_params(current_epoch, &akd_label, &proof, params)?;
+
+    // A leaf cannot have been inserted after the current epoch. Update epochs are
+    // checked to be non-increasing below, so it suffices to check the most recent.
+    if let Some(latest) = proof
+        .update_proofs
+        .first()
+        .filter(|latest| latest.epoch > current_epoch)
+    {
+        return Err(VerificationError::HistoryProof(format!(
+            "Update proof epoch {} exceeds the current epoch {}",
+            latest.epoch, current_epoch
+        )));
+    }
 
     // Verify all individual update proofs
     let mut maybe_previous_update_epoch = None;

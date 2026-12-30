@@ -13,6 +13,8 @@ use super::base::{verify_existence, verify_existence_with_val, verify_nonexisten
 use crate::configuration::Configuration;
 use crate::hash::Digest;
 use crate::{AkdLabel, LookupProof, VerifyResult, VersionFreshness};
+#[cfg(feature = "nostd")]
+use alloc::string::ToString;
 
 /// Verifies a lookup with respect to the root_hash
 ///
@@ -26,12 +28,10 @@ pub fn lookup_verify<TC: Configuration>(
     akd_label: AkdLabel,
     proof: LookupProof,
 ) -> Result<VerifyResult, VerificationError> {
-    if proof.version > current_epoch {
-        return Err(VerificationError::LookupProof(alloc::format!(
-            "Proof version {} is greater than current epoch {}",
-            proof.version,
-            current_epoch
-        )));
+    if proof.version == 0 {
+        return Err(VerificationError::LookupProof(
+            "Proof version must be non-zero".to_string(),
+        ));
     }
 
     // Versions start at 1 and increase by at most 1 per epoch, so a version can
@@ -42,6 +42,16 @@ pub fn lookup_verify<TC: Configuration>(
             "Proof version {} exceeds its epoch {}",
             proof.version,
             proof.epoch
+        )));
+    }
+
+    // A leaf cannot have been inserted after the current epoch. Together with the
+    // check above, this also bounds the version by the current epoch.
+    if proof.epoch > current_epoch {
+        return Err(VerificationError::LookupProof(alloc::format!(
+            "Proof epoch {} exceeds the current epoch {}",
+            proof.epoch,
+            current_epoch
         )));
     }
 

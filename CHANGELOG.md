@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+* Security: membership proof verification now checks that the proof's path matches its label and
+  ends at the root, lookup verification rejects version 0, lookup and history verification reject
+  proofs whose epoch is later than the current epoch, and history verification no longer overflows
+  on a maximal version
+
 ## 0.14.0 (December 30, 2026)
 * Security: fixed non-membership proof verification accepting a prefix that isn't the longest one,
   which let a malicious server hide key updates in history proofs and pass off stale values in
